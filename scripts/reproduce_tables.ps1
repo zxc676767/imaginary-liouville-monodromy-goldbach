@@ -78,7 +78,10 @@ public class Paper2Reproduce {
         int M = 4000;
         Complex acc = Complex.Zero;
         for (int m = 0; m < M; m++) acc += Complex.Pow(3.0 * m + 1.0, -s) - Complex.Pow(3.0 * m + 2.0, -s);
-        return acc;
+        Complex fM = Complex.Pow(3.0 * M + 1.0, -s) - Complex.Pow(3.0 * M + 2.0, -s);
+        Complex intTail = (Complex.Pow(3.0 * M + 1.0, 1.0 - s) - Complex.Pow(3.0 * M + 2.0, 1.0 - s)) / (3.0 * (s - 1.0));
+        Complex fpTail = 0.25 * s * (Complex.Pow(3.0 * M + 1.0, -s - 1.0) - Complex.Pow(3.0 * M + 2.0, -s - 1.0));
+        return acc + intTail + 0.5 * fM + fpTail;
     }
 
     static BigInteger[] PolySquare(BigInteger[] a, int len) {
@@ -210,8 +213,30 @@ public class Paper2Reproduce {
                 numChars, maxCharRatio, supOm3 / Math.Pow(N, 0.875), minOm3 / sc));
         }
 
-        Console.WriteLine("\n=== Reproducing Table 3 (Zero Loop Monodromy, Mod-4 vs Mod-2 Race, and GL(2) Ramanujan Delta_12) ===");
-        Complex rho1 = new Complex(0.5, 8.03973715);
+        Console.WriteLine("\n=== Reproducing Table 3 (Zero Approach, Loop Monodromy, Mod-4 vs Mod-2 Race, and GL(2) Ramanujan Delta_12) ===");
+        double cPhi0 = 0.0, duPhi = (4.0 / 3.0) / 10000.0;
+        for (int iq = 0; iq < 10000; iq++) { double uq = 1.0 / 3.0 + (iq + 0.5) * duPhi, pv = Phi0(uq); cPhi0 += duPhi * pv * pv; }
+        double c2Prod = 1.0;
+        for (int p = 3; p <= maxN; p += 2) if (isPrime[p]) { double pm1 = p - 1.0; c2Prod *= 1.0 - 1.0 / (pm1 * pm1); }
+        double s128k = 2.0 * c2Prod * (4.0 / 3.0);
+        double pred128k = (1.0 - ComputeI3(0.25)) * s128k * cPhi0 * (Math.Log(128000.0) / Math.Log(64000.0));
+        Console.WriteLine(string.Format("Table 1 2N=128000 Asymptotic Check: c_phi0={0:F6}, S(128000)={1:F6}, Pred={2:F4}", cPhi0, s128k, pred128k));
+
+        double gamma1 = 8.0397371557;
+        Complex rho1 = new Complex(0.5, gamma1);
+        Complex rayPrev = LChi3(new Complex(2.0, gamma1));
+        double rayArg = rayPrev.Phase, arg01 = 0.0, arg0008 = 0.0, pole01 = 0.0, pole0008 = 0.0;
+        int nRay = 1874;
+        for (int sr = 1; sr <= nRay; sr++) {
+            double sig = 2.0 - 0.0008 * sr;
+            Complex cur = LChi3(new Complex(sig, gamma1));
+            rayArg += (cur / rayPrev).Phase;
+            rayPrev = cur;
+            if (sr == 1750) { arg01 = rayArg; pole01 = 1.0 / cur.Magnitude; }
+            if (sr == nRay) { arg0008 = rayArg; pole0008 = 1.0 / cur.Magnitude; }
+        }
+        Console.WriteLine(string.Format("Zero Approach delta=0.1000->0.0008: |L^(-1)| = {0:F2} -> {1:F2} | |L^(+i)| = {2:F4} -> {3:F4}",
+            pole01, pole0008, Math.Exp(-arg01), Math.Exp(-arg0008)));
         Complex prevL = LChi3(rho1 + 0.08);
         double contArg = prevL.Phase, contLog = Math.Log(prevL.Magnitude);
         for (int st = 1; st <= 400; st++) {
